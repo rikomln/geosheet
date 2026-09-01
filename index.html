@@ -1,756 +1,892 @@
 <!doctype html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GeoSheet — KML/KMZ to Excel Converter</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <style>
-      :root {
-        --bg-main: #0f172a;
-        --card-bg: #1e293b;
-        --card-border: #334155;
-        --text-main: #f1f5f9;
-        --text-muted: #94a3b8;
-        --gol-green: #10b981;
-        --gol-green-dark: #059669;
-        --primary-blue: #3b82f6;
-        --primary-blue-dark: #2563eb;
-        --danger: #ef4444;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg-main);
-        color: var(--text-main);
-        font-family:
-          "Segoe UI",
-          -apple-system,
-          BlinkMacSystemFont,
-          Roboto,
-          Arial,
-          sans-serif;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
-      header {
-        width: 100%;
-        background: var(--card-bg);
-        padding: 22px 0 16px;
-        text-align: center;
-        border-bottom: 1px solid var(--card-border);
-      }
-      header h1 {
-        margin: 0;
-        font-size: 38px;
-        font-weight: 800;
-        color: var(--gol-green);
-        letter-spacing: -0.5px;
-      }
-      header p {
-        margin: 4px 0 0;
-        font-size: 12px;
-        color: var(--text-muted);
-      }
-      main {
-        width: 100%;
-        max-width: 640px;
-        padding: 32px 24px 60px;
-      }
-      .field {
-        margin-bottom: 22px;
-      }
-      .field label {
-        display: block;
-        font-size: 13px;
-        font-weight: 700;
-        margin-bottom: 8px;
-      }
-      .row {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-      }
-      input[type="number"],
-      input[type="text"] {
-        background: var(--card-bg);
-        border: 2px solid var(--card-border);
-        border-radius: 8px;
-        color: var(--text-main);
-        padding: 9px 12px;
-        font-size: 13px;
-        font-family: inherit;
-      }
-      input[type="number"] {
-        width: 90px;
-      }
-      .hint {
-        font-size: 11px;
-        color: var(--text-muted);
-      }
-      .dropzone {
-        flex: 1;
-        background: var(--card-bg);
-        border: 2px dashed var(--card-border);
-        border-radius: 10px;
-        padding: 14px 16px;
-        font-size: 12px;
-        color: var(--text-muted);
-        cursor: pointer;
-        transition:
-          border-color 0.15s ease,
-          color 0.15s ease;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .dropzone:hover {
-        border-color: var(--primary-blue);
-      }
-      .dropzone.filled {
-        color: var(--text-main);
-        border-style: solid;
-        border-color: var(--gol-green);
-      }
-      .dropzone.dragover {
-        border-color: var(--primary-blue);
-        color: var(--text-main);
-      }
-      button {
-        font-family: inherit;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 700;
-      }
-      .btn-pick {
-        background: var(--primary-blue);
-        color: #fff;
-        padding: 11px 18px;
-        font-size: 13px;
-        white-space: nowrap;
-      }
-      .btn-pick:hover {
-        background: var(--primary-blue-dark);
-      }
-      .btn-convert {
-        width: 100%;
-        height: 52px;
-        font-size: 16px;
-        border-radius: 10px;
-        background: var(--card-border);
-        color: var(--text-muted);
-        cursor: not-allowed;
-        margin-top: 6px;
-      }
-      .btn-convert.ready {
-        background: var(--gol-green);
-        color: var(--text-main);
-        cursor: pointer;
-      }
-      .btn-convert.ready:hover {
-        background: var(--gol-green-dark);
-      }
-      #progressWrap {
-        margin: 20px 0 6px;
-        display: none;
-      }
-      #progressLabel {
-        font-size: 12px;
-        color: var(--text-muted);
-        margin-bottom: 6px;
-      }
-      .bar-track {
-        width: 100%;
-        height: 10px;
-        border-radius: 6px;
-        background: var(--card-border);
-        overflow: hidden;
-      }
-      .bar-fill {
-        height: 100%;
-        width: 0%;
-        background: var(--primary-blue);
-        transition: width 0.2s ease;
-      }
-      #result {
-        margin-top: 24px;
-        background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        border-radius: 10px;
-        padding: 18px 20px;
-        display: none;
-        font-size: 13px;
-        line-height: 1.7;
-      }
-      #result.error {
-        border-color: var(--danger);
-      }
-      #result h3 {
-        margin: 0 0 8px;
-        font-size: 15px;
-      }
-      #result h3.ok {
-        color: var(--gol-green);
-      }
-      #result h3.bad {
-        color: var(--danger);
-      }
-      #result ul {
-        margin: 6px 0 0;
-        padding-left: 18px;
-        color: var(--text-muted);
-      }
-      input[type="file"] {
-        display: none;
-      }
-      footer {
-        color: var(--text-muted);
-        font-size: 11px;
-        padding-bottom: 24px;
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <h1>GeoSheet</h1>
-      <p>KML/KMZ &rarr; Excel Converter</p>
-    </header>
-
-    <main>
-      <div class="field">
-        <label for="radius">Radius Kedekatan (meter)</label>
-        <div class="row">
-          <input type="number" id="radius" value="5" min="0" step="0.5" />
-          <span class="hint"
-            >jarak maksimum item lain (ODP/ODC/dll) dianggap "dekat" dengan
-            tiang</span
-          >
-        </div>
-      </div>
-
-      <div class="field">
-        <label>File Input (.kml / .kmz)</label>
-        <div class="row">
-          <div class="dropzone" id="dropzone">
-            Belum ada file dipilih — klik atau drag file ke sini
-          </div>
-          <button class="btn-pick" id="pickBtn">Pilih File</button>
-        </div>
-        <input type="file" id="fileInput" accept=".kml,.kmz" />
-      </div>
-
-      <div id="progressWrap">
-        <div id="progressLabel"></div>
-        <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
-      </div>
-
-      <button class="btn-convert" id="convertBtn" disabled>
-        Konversi ke Excel
-      </button>
-
-      <div id="result"></div>
-    </main>
-
-    <footer>Developed by Riko Rahma Maulana</footer>
-
-    <script>
-      (function () {
-        // ---------- namespace-agnostic XML helpers ----------
-        function localName(el) {
-          return el.localName || el.nodeName.split(":").pop();
-        }
-        function children(el, tag) {
-          return Array.from(el.children).filter((c) => localName(c) === tag);
-        }
-        function firstChild(el, tag) {
-          const arr = children(el, tag);
-          return arr.length ? arr[0] : null;
-        }
-        function findFirstDescendant(el, tag) {
-          for (const c of el.children) {
-            if (localName(c) === tag) return c;
-            const found = findFirstDescendant(c, tag);
-            if (found) return found;
-          }
-          return null;
-        }
-        function allDescendants(el, tag) {
-          const out = [];
-          (function walk(node) {
-            for (const c of node.children) {
-              if (localName(c) === tag) out.push(c);
-              walk(c);
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>GeoSheet — KML/KMZ to Excel Converter</title>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+        <style>
+            :root {
+                --bg-main: #0f172a;
+                --card-bg: #1e293b;
+                --card-border: #334155;
+                --text-main: #f1f5f9;
+                --text-muted: #94a3b8;
+                --gol-green: #10b981;
+                --gol-green-dark: #059669;
+                --primary-blue: #3b82f6;
+                --primary-blue-dark: #2563eb;
+                --danger: #ef4444;
             }
-          })(el);
-          return out;
-        }
-        function textOf(el) {
-          return el && el.textContent ? el.textContent.trim() : "";
-        }
-
-        // ---------- core converter (ported from KMLToExcelConverter) ----------
-        class KMLToExcelConverter {
-          constructor() {
-            this.proximityRadius = 5;
-          }
-
-          parseCoordinates(coordString) {
-            if (!coordString) return [null, null, null];
-            const parts = coordString.trim().split(",");
-            const lon = parts.length > 0 ? parseFloat(parts[0]) : null;
-            const lat = parts.length > 1 ? parseFloat(parts[1]) : null;
-            const alt = parts.length > 2 ? parseFloat(parts[2]) : null;
-            return [lon, lat, alt];
-          }
-
-          haversineDistance(lat1, lon1, lat2, lon2) {
-            const R = 6371000;
-            const toRad = (d) => (d * Math.PI) / 180;
-            const dLat = toRad(lat2 - lat1);
-            const dLon = toRad(lon2 - lon1);
-            const a =
-              Math.sin(dLat / 2) ** 2 +
-              Math.cos(toRad(lat1)) *
-                Math.cos(toRad(lat2)) *
-                Math.sin(dLon / 2) ** 2;
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-          }
-
-          calculateLineLength(coordString) {
-            if (!coordString) return 0;
-            const list = coordString.trim().split(/\s+/);
-            if (list.length < 2) return 0;
-            let total = 0;
-            for (let i = 0; i < list.length - 1; i++) {
-              const [lon1, lat1] = this.parseCoordinates(list[i]);
-              const [lon2, lat2] = this.parseCoordinates(list[i + 1]);
-              if (
-                lon1 != null &&
-                lat1 != null &&
-                lon2 != null &&
-                lat2 != null
-              ) {
-                total += this.haversineDistance(lat1, lon1, lat2, lon2);
-              }
+            * {
+                box-sizing: border-box;
             }
-            return Math.round(total * 100) / 100;
-          }
-
-          countFolderItemsRecursive(folder) {
-            let count = 0,
-              totalLength = 0;
-            const placemarks = children(folder, "Placemark");
-            count += placemarks.length;
-            for (const pm of placemarks) {
-              const lsEl = findFirstDescendant(pm, "LineString");
-              const coords = lsEl ? firstChild(lsEl, "coordinates") : null;
-              if (coords && coords.textContent)
-                totalLength += this.calculateLineLength(coords.textContent);
+            body {
+                margin: 0;
+                background: var(--bg-main);
+                color: var(--text-main);
+                font-family:
+                    "Segoe UI",
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    Roboto,
+                    Arial,
+                    sans-serif;
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
             }
-            for (const sub of children(folder, "Folder")) {
-              const [c, l] = this.countFolderItemsRecursive(sub);
-              count += c;
-              totalLength += l;
+            header {
+                width: 100%;
+                background: var(--card-bg);
+                padding: 22px 0 16px;
+                text-align: center;
+                border-bottom: 1px solid var(--card-border);
             }
-            return [count, totalLength];
-          }
-
-          createSummary(doc) {
-            const rows = [];
-            let totalItems = 0,
-              totalLength = 0;
-            const topFolders = children(doc, "Folder");
-            let allSubfolders = [];
-            for (const tf of topFolders)
-              allSubfolders = allSubfolders.concat(children(tf, "Folder"));
-            const foldersToProcess = allSubfolders.length
-              ? allSubfolders
-              : topFolders;
-            for (const folder of foldersToProcess) {
-              const nameEl = firstChild(folder, "name");
-              const folderName =
-                nameEl && nameEl.textContent
-                  ? nameEl.textContent
-                  : "Tanpa Nama";
-              const [itemCount, lineLength] =
-                this.countFolderItemsRecursive(folder);
-              if (itemCount === 0) continue;
-              rows.push({
-                "Nama Folder": folderName,
-                "Jumlah Item": itemCount,
-                "Total Panjang (Meter)":
-                  lineLength > 0 ? Math.round(lineLength * 100) / 100 : "-",
-              });
-              totalItems += itemCount;
-              totalLength += lineLength;
+            header h1 {
+                margin: 0;
+                font-size: 38px;
+                font-weight: 800;
+                color: var(--gol-green);
+                letter-spacing: -0.5px;
             }
-            rows.push({
-              "Nama Folder": "=== TOTAL ===",
-              "Jumlah Item": totalItems,
-              "Total Panjang (Meter)":
-                totalLength > 0 ? Math.round(totalLength * 100) / 100 : "-",
-            });
-            return rows;
-          }
-
-          extractPlacemarkData(placemark, folderName = "") {
-            const nameEl = firstChild(placemark, "name");
-            const nameText =
-              nameEl && nameEl.textContent ? nameEl.textContent : "Tanpa Nama";
-            const descEl = firstChild(placemark, "description");
-            const descText =
-              descEl && descEl.textContent ? descEl.textContent : "";
-
-            const pointEl = findFirstDescendant(placemark, "Point");
-            const pointCoords = pointEl
-              ? firstChild(pointEl, "coordinates")
-              : null;
-            const lsEl = findFirstDescendant(placemark, "LineString");
-            const lsCoords = lsEl ? firstChild(lsEl, "coordinates") : null;
-            const polyEl = findFirstDescendant(placemark, "Polygon");
-            const polyCoords = polyEl
-              ? findFirstDescendant(polyEl, "coordinates")
-              : null;
-
-            let coordText = null,
-              geometryType = null;
-            if (pointCoords) {
-              coordText = pointCoords.textContent;
-              geometryType = "Point";
-            } else if (lsCoords) {
-              coordText = lsCoords.textContent;
-              geometryType = "LineString";
-            } else if (polyCoords) {
-              coordText = polyCoords.textContent;
-              geometryType = "Polygon";
+            header p {
+                margin: 4px 0 0;
+                font-size: 12px;
+                color: var(--text-muted);
             }
-
-            let lon = null,
-              lat = null,
-              alt = null;
-            if (coordText && geometryType === "Point") {
-              [lon, lat, alt] = this.parseCoordinates(coordText);
-            } else if (coordText) {
-              const first = coordText.trim().split(/\s+/)[0];
-              [lon, lat, alt] = this.parseCoordinates(first);
+            main {
+                width: 100%;
+                max-width: 640px;
+                padding: 32px 24px 60px;
             }
+            .field {
+                margin-bottom: 22px;
+            }
+            .field label {
+                display: block;
+                font-size: 13px;
+                font-weight: 700;
+                margin-bottom: 8px;
+            }
+            .row {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+            input[type="number"],
+            input[type="text"] {
+                background: var(--card-bg);
+                border: 2px solid var(--card-border);
+                border-radius: 8px;
+                color: var(--text-main);
+                padding: 9px 12px;
+                font-size: 13px;
+                font-family: inherit;
+            }
+            input[type="number"] {
+                width: 90px;
+            }
+            .hint {
+                font-size: 11px;
+                color: var(--text-muted);
+            }
+            .dropzone {
+                flex: 1;
+                background: var(--card-bg);
+                border: 2px dashed var(--card-border);
+                border-radius: 10px;
+                padding: 14px 16px;
+                font-size: 12px;
+                color: var(--text-muted);
+                cursor: pointer;
+                transition:
+                    border-color 0.15s ease,
+                    color 0.15s ease;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .dropzone:hover {
+                border-color: var(--primary-blue);
+            }
+            .dropzone.filled {
+                color: var(--text-main);
+                border-style: solid;
+                border-color: var(--gol-green);
+            }
+            .dropzone.dragover {
+                border-color: var(--primary-blue);
+                color: var(--text-main);
+            }
+            button {
+                font-family: inherit;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 700;
+            }
+            .btn-pick {
+                background: var(--primary-blue);
+                color: #fff;
+                padding: 11px 18px;
+                font-size: 13px;
+                white-space: nowrap;
+            }
+            .btn-pick:hover {
+                background: var(--primary-blue-dark);
+            }
+            .btn-convert {
+                width: 100%;
+                height: 52px;
+                font-size: 16px;
+                border-radius: 10px;
+                background: var(--card-border);
+                color: var(--text-muted);
+                cursor: not-allowed;
+                margin-top: 6px;
+            }
+            .btn-convert.ready {
+                background: var(--gol-green);
+                color: var(--text-main);
+                cursor: pointer;
+            }
+            .btn-convert.ready:hover {
+                background: var(--gol-green-dark);
+            }
+            #progressWrap {
+                margin: 20px 0 6px;
+                display: none;
+            }
+            #progressLabel {
+                font-size: 12px;
+                color: var(--text-muted);
+                margin-bottom: 6px;
+            }
+            .bar-track {
+                width: 100%;
+                height: 10px;
+                border-radius: 6px;
+                background: var(--card-border);
+                overflow: hidden;
+            }
+            .bar-fill {
+                height: 100%;
+                width: 0%;
+                background: var(--primary-blue);
+                transition: width 0.2s ease;
+            }
+            #result {
+                margin-top: 24px;
+                background: var(--card-bg);
+                border: 1px solid var(--card-border);
+                border-radius: 10px;
+                padding: 18px 20px;
+                display: none;
+                font-size: 13px;
+                line-height: 1.7;
+            }
+            #result.error {
+                border-color: var(--danger);
+            }
+            #result h3 {
+                margin: 0 0 8px;
+                font-size: 15px;
+            }
+            #result h3.ok {
+                color: var(--gol-green);
+            }
+            #result h3.bad {
+                color: var(--danger);
+            }
+            #result ul {
+                margin: 6px 0 0;
+                padding-left: 18px;
+                color: var(--text-muted);
+            }
+            input[type="file"] {
+                display: none;
+            }
+            footer {
+                color: var(--text-muted);
+                font-size: 11px;
+                padding-bottom: 24px;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>GeoSheet</h1>
+            <p>KML/KMZ &rarr; Excel Converter</p>
+        </header>
 
-            return {
-              Name: nameText,
-              Description: descText,
-              Latitude: lat,
-              Longitude: lon,
-              Altitude: alt,
-              Geometry_Type: geometryType,
-              Folder: folderName,
-            };
-          }
+        <main>
+            <div class="field">
+                <label for="radius">Radius Kedekatan (meter)</label>
+                <div class="row">
+                    <input
+                        type="number"
+                        id="radius"
+                        value="5"
+                        min="0"
+                        step="0.5"
+                    />
+                    <span class="hint"
+                        >jarak maksimum item lain (ODP/ODC/dll) dianggap "dekat"
+                        dengan tiang</span
+                    >
+                </div>
+            </div>
 
-          collectAllPlacemarks(doc) {
-            const allItems = [];
-            const recurse = (element, folderPath = "") => {
-              for (const folder of children(element, "Folder")) {
-                const nameEl = firstChild(folder, "name");
-                const fname =
-                  nameEl && nameEl.textContent
-                    ? nameEl.textContent
-                    : "Tanpa Nama";
-                recurse(folder, fname);
-              }
-              for (const pm of children(element, "Placemark")) {
-                allItems.push(this.extractPlacemarkData(pm, folderPath));
-              }
-            };
-            recurse(doc);
-            return allItems;
-          }
+            <div class="field">
+                <label>File Input (.kml / .kmz)</label>
+                <div class="row">
+                    <div class="dropzone" id="dropzone">
+                        Belum ada file dipilih — klik atau drag file ke sini
+                    </div>
+                    <button class="btn-pick" id="pickBtn">Pilih File</button>
+                </div>
+                <input type="file" id="fileInput" accept=".kml,.kmz" />
+            </div>
 
-          isPoleFolder(folderName) {
-            const n = (folderName || "").toLowerCase();
-            return n.includes("tiang") || n.includes("pole");
-          }
+            <div id="progressWrap">
+                <div id="progressLabel"></div>
+                <div class="bar-track">
+                    <div class="bar-fill" id="barFill"></div>
+                </div>
+            </div>
 
-          buildPoleCentricSheet(allItems) {
-            const poles = allItems.filter(
-              (i) =>
-                this.isPoleFolder(i.Folder) &&
-                i.Latitude != null &&
-                i.Longitude != null,
-            );
-            const others = allItems.filter(
-              (i) =>
-                !this.isPoleFolder(i.Folder) &&
-                i.Latitude != null &&
-                i.Longitude != null,
-            );
+            <button class="btn-convert" id="convertBtn" disabled>
+                Konversi ke Excel
+            </button>
 
-            const rows = [];
-            for (const pole of poles) {
-              const row = {
-                "Nama Tiang": pole.Name,
-                "Folder Tiang": pole.Folder,
-                Latitude: pole.Latitude,
-                Longitude: pole.Longitude,
-                Altitude: pole.Altitude,
-                "Deskripsi Tiang": pole.Description,
-              };
+            <div id="result"></div>
+        </main>
 
-              const nearbyByFolder = {};
-              for (const item of others) {
-                const dist = this.haversineDistance(
-                  pole.Latitude,
-                  pole.Longitude,
-                  item.Latitude,
-                  item.Longitude,
-                );
-                if (dist <= this.proximityRadius) {
-                  if (!nearbyByFolder[item.Folder])
-                    nearbyByFolder[item.Folder] = [];
-                  nearbyByFolder[item.Folder].push(item);
+        <footer>Developed by Riko Rahma Maulana</footer>
+
+        <script>
+            (function () {
+                // jumlah digit desimal untuk lat/long (decimal degrees)
+                const LATLON_DECIMALS = 6;
+                const LATLON_NUMFMT = "0." + "0".repeat(LATLON_DECIMALS);
+
+                function roundCoord(v) {
+                    if (v == null || isNaN(v)) return v;
+                    const factor = Math.pow(10, LATLON_DECIMALS);
+                    return Math.round(v * factor) / factor;
                 }
-              }
 
-              for (const folderName in nearbyByFolder) {
-                nearbyByFolder[folderName].forEach((item, idx) => {
-                  const prefix = `${folderName}_${idx + 1}`;
-                  row[`${prefix}_Nama`] = item.Name;
-                  row[`${prefix}_Deskripsi`] = item.Description;
-                  row[`${prefix}_Lat`] = item.Latitude;
-                  row[`${prefix}_Lon`] = item.Longitude;
-                });
-              }
+                // gabungan "lat, lon" sebagai text — dipisah koma, desimal tetap
+                // titik (toFixed selalu pakai titik terlepas dari locale sistem).
+                function formatCoordPair(lat, lon) {
+                    if (lat == null || lon == null || isNaN(lat) || isNaN(lon))
+                        return "";
+                    return `${lat.toFixed(LATLON_DECIMALS)}, ${lon.toFixed(LATLON_DECIMALS)}`;
+                }
 
-              rows.push(row);
-            }
-            return rows;
-          }
+                // ---------- namespace-agnostic XML helpers ----------
+                function localName(el) {
+                    return el.localName || el.nodeName.split(":").pop();
+                }
+                function children(el, tag) {
+                    return Array.from(el.children).filter(
+                        (c) => localName(c) === tag,
+                    );
+                }
+                function firstChild(el, tag) {
+                    const arr = children(el, tag);
+                    return arr.length ? arr[0] : null;
+                }
+                function findFirstDescendant(el, tag) {
+                    for (const c of el.children) {
+                        if (localName(c) === tag) return c;
+                        const found = findFirstDescendant(c, tag);
+                        if (found) return found;
+                    }
+                    return null;
+                }
+                function allDescendants(el, tag) {
+                    const out = [];
+                    (function walk(node) {
+                        for (const c of node.children) {
+                            if (localName(c) === tag) out.push(c);
+                            walk(c);
+                        }
+                    })(el);
+                    return out;
+                }
+                function textOf(el) {
+                    return el && el.textContent ? el.textContent.trim() : "";
+                }
 
-          processFolder(folder, defaultName = "Root") {
-            const nameEl = firstChild(folder, "name");
-            const folderName =
-              nameEl && nameEl.textContent ? nameEl.textContent : defaultName;
-            const data = children(folder, "Placemark").map((pm) =>
-              this.extractPlacemarkData(pm, folderName),
-            );
-            return [folderName, data];
-          }
+                // ---------- core converter (ported from KMLToExcelConverter) ----------
+                class KMLToExcelConverter {
+                    constructor() {
+                        this.proximityRadius = 5;
+                    }
 
-          async extractKmz(file) {
-            const zip = await JSZip.loadAsync(await file.arrayBuffer());
-            const kmlEntry = Object.keys(zip.files).find((f) =>
-              f.toLowerCase().endsWith(".kml"),
-            );
-            if (!kmlEntry) return null;
-            return await zip.files[kmlEntry].async("text");
-          }
+                    parseCoordinates(coordString) {
+                        if (!coordString) return [null, null, null];
+                        const parts = coordString.trim().split(",");
+                        const lon =
+                            parts.length > 0
+                                ? roundCoord(parseFloat(parts[0]))
+                                : null;
+                        const lat =
+                            parts.length > 1
+                                ? roundCoord(parseFloat(parts[1]))
+                                : null;
+                        const alt =
+                            parts.length > 2 ? parseFloat(parts[2]) : null;
+                        return [lon, lat, alt];
+                    }
 
-          async convertToExcel(file, progressCb) {
-            const ext = file.name.split(".").pop().toLowerCase();
-            progressCb("Membaca file...", 0.1);
+                    haversineDistance(lat1, lon1, lat2, lon2) {
+                        const R = 6371000;
+                        const toRad = (d) => (d * Math.PI) / 180;
+                        const dLat = toRad(lat2 - lat1);
+                        const dLon = toRad(lon2 - lon1);
+                        const a =
+                            Math.sin(dLat / 2) ** 2 +
+                            Math.cos(toRad(lat1)) *
+                                Math.cos(toRad(lat2)) *
+                                Math.sin(dLon / 2) ** 2;
+                        return (
+                            R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+                        );
+                    }
 
-            let kmlText;
-            if (ext === "kmz") {
-              kmlText = await this.extractKmz(file);
-              if (!kmlText)
-                throw new Error("Tidak ditemukan file KML dalam KMZ");
-            } else if (ext === "kml") {
-              kmlText = await file.text();
-            } else {
-              throw new Error("File harus berformat .kml atau .kmz");
-            }
+                    calculateLineLength(coordString) {
+                        if (!coordString) return 0;
+                        const list = coordString.trim().split(/\s+/);
+                        if (list.length < 2) return 0;
+                        let total = 0;
+                        for (let i = 0; i < list.length - 1; i++) {
+                            const [lon1, lat1] = this.parseCoordinates(list[i]);
+                            const [lon2, lat2] = this.parseCoordinates(
+                                list[i + 1],
+                            );
+                            if (
+                                lon1 != null &&
+                                lat1 != null &&
+                                lon2 != null &&
+                                lat2 != null
+                            ) {
+                                total += this.haversineDistance(
+                                    lat1,
+                                    lon1,
+                                    lat2,
+                                    lon2,
+                                );
+                            }
+                        }
+                        return Math.round(total * 100) / 100;
+                    }
 
-            progressCb("Memproses data...", 0.3);
-            const xmlDoc = new DOMParser().parseFromString(
-              kmlText,
-              "application/xml",
-            );
-            if (xmlDoc.querySelector("parsererror"))
-              throw new Error("Gagal membaca XML — format file tidak valid");
+                    countFolderItemsRecursive(folder) {
+                        let count = 0,
+                            totalLength = 0;
+                        const placemarks = children(folder, "Placemark");
+                        count += placemarks.length;
+                        for (const pm of placemarks) {
+                            const lsEl = findFirstDescendant(pm, "LineString");
+                            const coords = lsEl
+                                ? firstChild(lsEl, "coordinates")
+                                : null;
+                            if (coords && coords.textContent)
+                                totalLength += this.calculateLineLength(
+                                    coords.textContent,
+                                );
+                        }
+                        for (const sub of children(folder, "Folder")) {
+                            const [c, l] = this.countFolderItemsRecursive(sub);
+                            count += c;
+                            totalLength += l;
+                        }
+                        return [count, totalLength];
+                    }
 
-            let doc = findFirstDescendant(xmlDoc.documentElement, "Document");
-            if (!doc) doc = xmlDoc.documentElement;
+                    createSummary(doc) {
+                        const rows = [];
+                        let totalItems = 0,
+                            totalLength = 0;
+                        const topFolders = children(doc, "Folder");
+                        let allSubfolders = [];
+                        for (const tf of topFolders)
+                            allSubfolders = allSubfolders.concat(
+                                children(tf, "Folder"),
+                            );
+                        const foldersToProcess = allSubfolders.length
+                            ? allSubfolders
+                            : topFolders;
+                        for (const folder of foldersToProcess) {
+                            const nameEl = firstChild(folder, "name");
+                            const folderName =
+                                nameEl && nameEl.textContent
+                                    ? nameEl.textContent
+                                    : "Tanpa Nama";
+                            const [itemCount, lineLength] =
+                                this.countFolderItemsRecursive(folder);
+                            if (itemCount === 0) continue;
+                            rows.push({
+                                "Nama Folder": folderName,
+                                "Jumlah Item": itemCount,
+                                "Total Panjang (Meter)":
+                                    lineLength > 0
+                                        ? Math.round(lineLength * 100) / 100
+                                        : "-",
+                            });
+                            totalItems += itemCount;
+                            totalLength += lineLength;
+                        }
+                        rows.push({
+                            "Nama Folder": "=== TOTAL ===",
+                            "Jumlah Item": totalItems,
+                            "Total Panjang (Meter)":
+                                totalLength > 0
+                                    ? Math.round(totalLength * 100) / 100
+                                    : "-",
+                        });
+                        return rows;
+                    }
 
-            progressCb("Mengumpulkan semua placemark...", 0.4);
-            const allItems = this.collectAllPlacemarks(doc);
+                    extractPlacemarkData(placemark, folderName = "") {
+                        const nameEl = firstChild(placemark, "name");
+                        const nameText =
+                            nameEl && nameEl.textContent
+                                ? nameEl.textContent
+                                : "Tanpa Nama";
+                        const descEl = firstChild(placemark, "description");
+                        const descText =
+                            descEl && descEl.textContent
+                                ? descEl.textContent
+                                : "";
 
-            progressCb("Membangun sheet berbasis tiang...", 0.55);
-            const poleRows = this.buildPoleCentricSheet(allItems);
+                        const pointEl = findFirstDescendant(placemark, "Point");
+                        const pointCoords = pointEl
+                            ? firstChild(pointEl, "coordinates")
+                            : null;
+                        const lsEl = findFirstDescendant(
+                            placemark,
+                            "LineString",
+                        );
+                        const lsCoords = lsEl
+                            ? firstChild(lsEl, "coordinates")
+                            : null;
+                        const polyEl = findFirstDescendant(
+                            placemark,
+                            "Polygon",
+                        );
+                        const polyCoords = polyEl
+                            ? findFirstDescendant(polyEl, "coordinates")
+                            : null;
 
-            const sheetsData = {};
-            const allFolders = allDescendants(doc, "Folder");
-            if (allFolders.length) {
-              allFolders.forEach((folder, i) => {
-                const [folderName, data] = this.processFolder(folder);
-                if (data.length) sheetsData[folderName] = data;
-                progressCb(
-                  `Memproses folder: ${folderName}`,
-                  0.55 + ((i + 1) / allFolders.length) * 0.2,
+                        let coordText = null,
+                            geometryType = null;
+                        if (pointCoords) {
+                            coordText = pointCoords.textContent;
+                            geometryType = "Point";
+                        } else if (lsCoords) {
+                            coordText = lsCoords.textContent;
+                            geometryType = "LineString";
+                        } else if (polyCoords) {
+                            coordText = polyCoords.textContent;
+                            geometryType = "Polygon";
+                        }
+
+                        let lon = null,
+                            lat = null,
+                            alt = null;
+                        if (coordText && geometryType === "Point") {
+                            [lon, lat, alt] = this.parseCoordinates(coordText);
+                        } else if (coordText) {
+                            const first = coordText.trim().split(/\s+/)[0];
+                            [lon, lat, alt] = this.parseCoordinates(first);
+                        }
+
+                        return {
+                            Name: nameText,
+                            Description: descText,
+                            Latitude: lat,
+                            Longitude: lon,
+                            Koordinat: formatCoordPair(lat, lon),
+                            Altitude: alt,
+                            Geometry_Type: geometryType,
+                            Folder: folderName,
+                        };
+                    }
+
+                    collectAllPlacemarks(doc) {
+                        const allItems = [];
+                        const recurse = (element, folderPath = "") => {
+                            for (const folder of children(element, "Folder")) {
+                                const nameEl = firstChild(folder, "name");
+                                const fname =
+                                    nameEl && nameEl.textContent
+                                        ? nameEl.textContent
+                                        : "Tanpa Nama";
+                                recurse(folder, fname);
+                            }
+                            for (const pm of children(element, "Placemark")) {
+                                allItems.push(
+                                    this.extractPlacemarkData(pm, folderPath),
+                                );
+                            }
+                        };
+                        recurse(doc);
+                        return allItems;
+                    }
+
+                    isPoleFolder(folderName) {
+                        const n = (folderName || "").toLowerCase();
+                        return n.includes("tiang") || n.includes("pole");
+                    }
+
+                    buildPoleCentricSheet(allItems) {
+                        const poles = allItems.filter(
+                            (i) =>
+                                this.isPoleFolder(i.Folder) &&
+                                i.Latitude != null &&
+                                i.Longitude != null,
+                        );
+                        const others = allItems.filter(
+                            (i) =>
+                                !this.isPoleFolder(i.Folder) &&
+                                i.Latitude != null &&
+                                i.Longitude != null,
+                        );
+
+                        const rows = [];
+                        for (const pole of poles) {
+                            const row = {
+                                "Nama Tiang": pole.Name,
+                                "Folder Tiang": pole.Folder,
+                                Latitude: pole.Latitude,
+                                Longitude: pole.Longitude,
+                                "Koordinat Tiang": formatCoordPair(
+                                    pole.Latitude,
+                                    pole.Longitude,
+                                ),
+                                Altitude: pole.Altitude,
+                                "Deskripsi Tiang": pole.Description,
+                            };
+
+                            const nearbyByFolder = {};
+                            for (const item of others) {
+                                const dist = this.haversineDistance(
+                                    pole.Latitude,
+                                    pole.Longitude,
+                                    item.Latitude,
+                                    item.Longitude,
+                                );
+                                if (dist <= this.proximityRadius) {
+                                    if (!nearbyByFolder[item.Folder])
+                                        nearbyByFolder[item.Folder] = [];
+                                    nearbyByFolder[item.Folder].push(item);
+                                }
+                            }
+
+                            for (const folderName in nearbyByFolder) {
+                                nearbyByFolder[folderName].forEach(
+                                    (item, idx) => {
+                                        const prefix = `${folderName}_${idx + 1}`;
+                                        row[`${prefix}_Nama`] = item.Name;
+                                        row[`${prefix}_Deskripsi`] =
+                                            item.Description;
+                                        row[`${prefix}_Lat`] = item.Latitude;
+                                        row[`${prefix}_Lon`] = item.Longitude;
+                                        row[`${prefix}_Koordinat`] =
+                                            formatCoordPair(
+                                                item.Latitude,
+                                                item.Longitude,
+                                            );
+                                    },
+                                );
+                            }
+
+                            rows.push(row);
+                        }
+                        return rows;
+                    }
+
+                    processFolder(folder, defaultName = "Root") {
+                        const nameEl = firstChild(folder, "name");
+                        const folderName =
+                            nameEl && nameEl.textContent
+                                ? nameEl.textContent
+                                : defaultName;
+                        const data = children(folder, "Placemark").map((pm) =>
+                            this.extractPlacemarkData(pm, folderName),
+                        );
+                        return [folderName, data];
+                    }
+
+                    async extractKmz(file) {
+                        const zip = await JSZip.loadAsync(
+                            await file.arrayBuffer(),
+                        );
+                        const kmlEntry = Object.keys(zip.files).find((f) =>
+                            f.toLowerCase().endsWith(".kml"),
+                        );
+                        if (!kmlEntry) return null;
+                        return await zip.files[kmlEntry].async("text");
+                    }
+
+                    async convertToExcel(file, progressCb) {
+                        const ext = file.name.split(".").pop().toLowerCase();
+                        progressCb("Membaca file...", 0.1);
+
+                        let kmlText;
+                        if (ext === "kmz") {
+                            kmlText = await this.extractKmz(file);
+                            if (!kmlText)
+                                throw new Error(
+                                    "Tidak ditemukan file KML dalam KMZ",
+                                );
+                        } else if (ext === "kml") {
+                            kmlText = await file.text();
+                        } else {
+                            throw new Error(
+                                "File harus berformat .kml atau .kmz",
+                            );
+                        }
+
+                        progressCb("Memproses data...", 0.3);
+                        const xmlDoc = new DOMParser().parseFromString(
+                            kmlText,
+                            "application/xml",
+                        );
+                        if (xmlDoc.querySelector("parsererror"))
+                            throw new Error(
+                                "Gagal membaca XML — format file tidak valid",
+                            );
+
+                        let doc = findFirstDescendant(
+                            xmlDoc.documentElement,
+                            "Document",
+                        );
+                        if (!doc) doc = xmlDoc.documentElement;
+
+                        progressCb("Mengumpulkan semua placemark...", 0.4);
+                        const allItems = this.collectAllPlacemarks(doc);
+
+                        progressCb("Membangun sheet berbasis tiang...", 0.55);
+                        const poleRows = this.buildPoleCentricSheet(allItems);
+
+                        const sheetsData = {};
+                        const allFolders = allDescendants(doc, "Folder");
+                        if (allFolders.length) {
+                            allFolders.forEach((folder, i) => {
+                                const [folderName, data] =
+                                    this.processFolder(folder);
+                                if (data.length) sheetsData[folderName] = data;
+                                progressCb(
+                                    `Memproses folder: ${folderName}`,
+                                    0.55 + ((i + 1) / allFolders.length) * 0.2,
+                                );
+                            });
+                        } else {
+                            const data = allDescendants(doc, "Placemark").map(
+                                (pm) => this.extractPlacemarkData(pm),
+                            );
+                            if (data.length) sheetsData["Placemarks"] = data;
+                        }
+
+                        progressCb("Membuat Summary...", 0.8);
+                        const summaryRows = this.createSummary(doc);
+
+                        progressCb("Menulis ke Excel...", 0.9);
+                        const wb = XLSX.utils.book_new();
+
+                        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+                        applyAutoWidth(wsSummary, summaryRows);
+                        XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
+
+                        if (poleRows.length) {
+                            const wsPole = XLSX.utils.json_to_sheet(poleRows);
+                            applyAutoWidth(wsPole, poleRows, 40);
+                            applyLatLonFormat(wsPole, poleRows);
+                            XLSX.utils.book_append_sheet(
+                                wb,
+                                wsPole,
+                                "Per Tiang",
+                            );
+                        }
+
+                        const usedNames = new Set(["Summary", "Per Tiang"]);
+                        for (const [name, data] of Object.entries(sheetsData)) {
+                            let clean =
+                                name
+                                    .substring(0, 31)
+                                    .replace(/\//g, "-")
+                                    .replace(/\\/g, "-") || "Sheet";
+                            let finalName = clean,
+                                n = 1;
+                            while (usedNames.has(finalName)) {
+                                n++;
+                                finalName = clean.substring(0, 28) + "_" + n;
+                            }
+                            usedNames.add(finalName);
+                            const ws = XLSX.utils.json_to_sheet(data);
+                            applyLatLonFormat(ws, data);
+                            XLSX.utils.book_append_sheet(wb, ws, finalName);
+                        }
+
+                        progressCb("Selesai!", 1.0);
+                        const outName =
+                            file.name.replace(/\.(kml|kmz)$/i, "") +
+                            "_converted.xlsx";
+                        XLSX.writeFile(wb, outName);
+
+                        return { outName, sheetsData, poleRows };
+                    }
+                }
+
+                function applyAutoWidth(ws, rows, cap) {
+                    if (!rows.length) return;
+                    const cols = Object.keys(rows[0]);
+                    ws["!cols"] = cols.map((col) => {
+                        let max = col.length;
+                        for (const r of rows) {
+                            const v = r[col];
+                            const len = (v == null ? "" : String(v)).length;
+                            if (len > max) max = len;
+                        }
+                        let w = max + 2;
+                        if (cap) w = Math.min(w, cap);
+                        return { wch: w };
+                    });
+                }
+
+                // set number format eksplisit (decimal degrees, 6 digit) untuk semua
+                // kolom yang merupakan koordinat lat/long, termasuk kolom dinamis
+                // hasil proximity match seperti "ODP_1_Lat" / "ODP_1_Lon".
+                function isLatLonHeader(header) {
+                    return /(^latitude$|^longitude$|_lat$|_lon$)/i.test(header);
+                }
+
+                function applyLatLonFormat(ws, rows) {
+                    if (!rows.length) return;
+                    const cols = Object.keys(rows[0]);
+                    const range = XLSX.utils.decode_range(ws["!ref"]);
+                    cols.forEach((col, colIdx) => {
+                        if (!isLatLonHeader(col)) return;
+                        for (let r = 1; r <= range.e.r; r++) {
+                            const cellRef = XLSX.utils.encode_cell({
+                                r,
+                                c: colIdx,
+                            });
+                            const cell = ws[cellRef];
+                            if (cell && cell.t === "n") {
+                                cell.z = LATLON_NUMFMT;
+                            }
+                        }
+                    });
+                }
+
+                // ---------- UI wiring ----------
+                const converter = new KMLToExcelConverter();
+                const dropzone = document.getElementById("dropzone");
+                const pickBtn = document.getElementById("pickBtn");
+                const fileInput = document.getElementById("fileInput");
+                const convertBtn = document.getElementById("convertBtn");
+                const radiusInput = document.getElementById("radius");
+                const progressWrap = document.getElementById("progressWrap");
+                const progressLabel = document.getElementById("progressLabel");
+                const barFill = document.getElementById("barFill");
+                const resultBox = document.getElementById("result");
+
+                let selectedFile = null;
+
+                function setFile(file) {
+                    if (!file) return;
+                    const ext = file.name.split(".").pop().toLowerCase();
+                    if (ext !== "kml" && ext !== "kmz") {
+                        alert("File harus berformat .kml atau .kmz");
+                        return;
+                    }
+                    selectedFile = file;
+                    dropzone.textContent = file.name;
+                    dropzone.classList.add("filled");
+                    convertBtn.disabled = false;
+                    convertBtn.classList.add("ready");
+                    resultBox.style.display = "none";
+                }
+
+                pickBtn.addEventListener("click", () => fileInput.click());
+                dropzone.addEventListener("click", () => fileInput.click());
+                fileInput.addEventListener("change", (e) =>
+                    setFile(e.target.files[0]),
                 );
-              });
-            } else {
-              const data = allDescendants(doc, "Placemark").map((pm) =>
-                this.extractPlacemarkData(pm),
-              );
-              if (data.length) sheetsData["Placemarks"] = data;
-            }
 
-            progressCb("Membuat Summary...", 0.8);
-            const summaryRows = this.createSummary(doc);
+                ["dragenter", "dragover"].forEach((evt) =>
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.add("dragover");
+                    }),
+                );
+                ["dragleave", "drop"].forEach((evt) =>
+                    dropzone.addEventListener(evt, (e) => {
+                        e.preventDefault();
+                        dropzone.classList.remove("dragover");
+                    }),
+                );
+                dropzone.addEventListener("drop", (e) => {
+                    if (e.dataTransfer.files.length)
+                        setFile(e.dataTransfer.files[0]);
+                });
 
-            progressCb("Menulis ke Excel...", 0.9);
-            const wb = XLSX.utils.book_new();
+                function updateProgress(message, value) {
+                    progressWrap.style.display = "block";
+                    progressLabel.textContent = message;
+                    barFill.style.width = value * 100 + "%";
+                }
 
-            const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-            applyAutoWidth(wsSummary, summaryRows);
-            XLSX.utils.book_append_sheet(wb, wsSummary, "Summary");
+                convertBtn.addEventListener("click", async () => {
+                    if (!selectedFile) return;
+                    const radius = parseFloat(radiusInput.value);
+                    converter.proximityRadius = isNaN(radius) ? 5 : radius;
 
-            if (poleRows.length) {
-              const wsPole = XLSX.utils.json_to_sheet(poleRows);
-              applyAutoWidth(wsPole, poleRows, 40);
-              XLSX.utils.book_append_sheet(wb, wsPole, "Per Tiang");
-            }
+                    convertBtn.disabled = true;
+                    convertBtn.classList.remove("ready");
+                    resultBox.style.display = "none";
+                    updateProgress("Memulai...", 0);
 
-            const usedNames = new Set(["Summary", "Per Tiang"]);
-            for (const [name, data] of Object.entries(sheetsData)) {
-              let clean =
-                name.substring(0, 31).replace(/\//g, "-").replace(/\\/g, "-") ||
-                "Sheet";
-              let finalName = clean,
-                n = 1;
-              while (usedNames.has(finalName)) {
-                n++;
-                finalName = clean.substring(0, 28) + "_" + n;
-              }
-              usedNames.add(finalName);
-              const ws = XLSX.utils.json_to_sheet(data);
-              XLSX.utils.book_append_sheet(wb, ws, finalName);
-            }
+                    try {
+                        const { outName, sheetsData, poleRows } =
+                            await converter.convertToExcel(
+                                selectedFile,
+                                updateProgress,
+                            );
 
-            progressCb("Selesai!", 1.0);
-            const outName =
-              file.name.replace(/\.(kml|kmz)$/i, "") + "_converted.xlsx";
-            XLSX.writeFile(wb, outName);
-
-            return { outName, sheetsData, poleRows };
-          }
-        }
-
-        function applyAutoWidth(ws, rows, cap) {
-          if (!rows.length) return;
-          const cols = Object.keys(rows[0]);
-          ws["!cols"] = cols.map((col) => {
-            let max = col.length;
-            for (const r of rows) {
-              const v = r[col];
-              const len = (v == null ? "" : String(v)).length;
-              if (len > max) max = len;
-            }
-            let w = max + 2;
-            if (cap) w = Math.min(w, cap);
-            return { wch: w };
-          });
-        }
-
-        // ---------- UI wiring ----------
-        const converter = new KMLToExcelConverter();
-        const dropzone = document.getElementById("dropzone");
-        const pickBtn = document.getElementById("pickBtn");
-        const fileInput = document.getElementById("fileInput");
-        const convertBtn = document.getElementById("convertBtn");
-        const radiusInput = document.getElementById("radius");
-        const progressWrap = document.getElementById("progressWrap");
-        const progressLabel = document.getElementById("progressLabel");
-        const barFill = document.getElementById("barFill");
-        const resultBox = document.getElementById("result");
-
-        let selectedFile = null;
-
-        function setFile(file) {
-          if (!file) return;
-          const ext = file.name.split(".").pop().toLowerCase();
-          if (ext !== "kml" && ext !== "kmz") {
-            alert("File harus berformat .kml atau .kmz");
-            return;
-          }
-          selectedFile = file;
-          dropzone.textContent = file.name;
-          dropzone.classList.add("filled");
-          convertBtn.disabled = false;
-          convertBtn.classList.add("ready");
-          resultBox.style.display = "none";
-        }
-
-        pickBtn.addEventListener("click", () => fileInput.click());
-        dropzone.addEventListener("click", () => fileInput.click());
-        fileInput.addEventListener("change", (e) => setFile(e.target.files[0]));
-
-        ["dragenter", "dragover"].forEach((evt) =>
-          dropzone.addEventListener(evt, (e) => {
-            e.preventDefault();
-            dropzone.classList.add("dragover");
-          }),
-        );
-        ["dragleave", "drop"].forEach((evt) =>
-          dropzone.addEventListener(evt, (e) => {
-            e.preventDefault();
-            dropzone.classList.remove("dragover");
-          }),
-        );
-        dropzone.addEventListener("drop", (e) => {
-          if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
-        });
-
-        function updateProgress(message, value) {
-          progressWrap.style.display = "block";
-          progressLabel.textContent = message;
-          barFill.style.width = value * 100 + "%";
-        }
-
-        convertBtn.addEventListener("click", async () => {
-          if (!selectedFile) return;
-          const radius = parseFloat(radiusInput.value);
-          converter.proximityRadius = isNaN(radius) ? 5 : radius;
-
-          convertBtn.disabled = true;
-          convertBtn.classList.remove("ready");
-          resultBox.style.display = "none";
-          updateProgress("Memulai...", 0);
-
-          try {
-            const { outName, sheetsData, poleRows } =
-              await converter.convertToExcel(selectedFile, updateProgress);
-
-            let html = `<h3 class="ok">&#10003; Konversi berhasil!</h3>`;
-            html += `<div>File terunduh: <strong>${outName}</strong></div>`;
-            html += `<div style="margin-top:8px;">Sheet yang dihasilkan:</div><ul>`;
-            html += `<li>Summary (Ringkasan Total)</li>`;
-            if (poleRows.length)
-              html += `<li>Per Tiang (${poleRows.length} tiang ditemukan)</li>`;
-            for (const [name, data] of Object.entries(sheetsData)) {
-              html += `<li>${name}: ${data.length} item</li>`;
-            }
-            html += `</ul>`;
-            resultBox.className = "";
-            resultBox.innerHTML = html;
-            resultBox.style.display = "block";
-          } catch (err) {
-            resultBox.className = "error";
-            resultBox.innerHTML = `<h3 class="bad">&#10007; Terjadi kesalahan</h3><div>${err.message}</div>`;
-            resultBox.style.display = "block";
-          } finally {
-            convertBtn.disabled = false;
-            convertBtn.classList.add("ready");
-            progressWrap.style.display = "none";
-            barFill.style.width = "0%";
-          }
-        });
-      })();
-    </script>
-  </body>
+                        let html = `<h3 class="ok">&#10003; Konversi berhasil!</h3>`;
+                        html += `<div>File terunduh: <strong>${outName}</strong></div>`;
+                        html += `<div style="margin-top:8px;">Sheet yang dihasilkan:</div><ul>`;
+                        html += `<li>Summary (Ringkasan Total)</li>`;
+                        if (poleRows.length)
+                            html += `<li>Per Tiang (${poleRows.length} tiang ditemukan)</li>`;
+                        for (const [name, data] of Object.entries(sheetsData)) {
+                            html += `<li>${name}: ${data.length} item</li>`;
+                        }
+                        html += `</ul>`;
+                        resultBox.className = "";
+                        resultBox.innerHTML = html;
+                        resultBox.style.display = "block";
+                    } catch (err) {
+                        resultBox.className = "error";
+                        resultBox.innerHTML = `<h3 class="bad">&#10007; Terjadi kesalahan</h3><div>${err.message}</div>`;
+                        resultBox.style.display = "block";
+                    } finally {
+                        convertBtn.disabled = false;
+                        convertBtn.classList.add("ready");
+                        progressWrap.style.display = "none";
+                        barFill.style.width = "0%";
+                    }
+                });
+            })();
+        </script>
+    </body>
 </html>
