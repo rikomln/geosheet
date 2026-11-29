@@ -4,263 +4,411 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GeoSheet — KML/KMZ to Excel Converter</title>
-    <link rel="icon" type="image/x-icon" href="images/fav.ico" />
+    <link rel="icon" type="image/svg+xml" href="images/fav.svg" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
       :root {
-        --bg-main: #0f172a;
-        --card-bg: #1e293b;
-        --card-border: #334155;
-        --text-main: #f1f5f9;
-        --text-muted: #94a3b8;
-        --gol-green: #10b981;
-        --gol-green-dark: #059669;
-        --primary-blue: #3b82f6;
-        --primary-blue-dark: #2563eb;
-        --danger: #ef4444;
+        --bg: #0b0d10;
+        --panel: #111418;
+        --panel-2: #161a1f;
+        --line: #232830;
+        --line-strong: #323944;
+        --text: #e6e8eb;
+        --text-dim: #8b929c;
+        --text-faint: #5b626c;
+        --accent: #5eead4;
+        --accent-dim: rgba(94, 234, 212, 0.12);
+        --danger: #f08a8a;
+        --mono:
+          ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo,
+          Consolas, monospace;
+        --sans:
+          "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial,
+          sans-serif;
       }
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
-        background: var(--bg-main);
-        color: var(--text-main);
-        font-family:
-          "Segoe UI",
-          -apple-system,
-          BlinkMacSystemFont,
-          Roboto,
-          Arial,
-          sans-serif;
+        background-color: var(--bg);
+        background-image:
+          linear-gradient(var(--line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: 48px 48px;
+        background-position: -1px -1px;
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 14px;
         min-height: 100vh;
         display: flex;
         flex-direction: column;
         align-items: center;
       }
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 30%,
+          rgba(11, 13, 16, 0.55),
+          var(--bg) 75%
+        );
+        pointer-events: none;
+        z-index: 0;
+      }
+      header,
+      main,
+      footer {
+        position: relative;
+        z-index: 1;
+      }
       header {
         width: 100%;
-        background: var(--card-bg);
-        padding: 22px 0 16px;
-        text-align: center;
-        border-bottom: 1px solid var(--card-border);
+        max-width: 640px;
+        padding: 44px 24px 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .mark {
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--line-strong);
+        background: var(--panel);
+        border-radius: 4px;
+        display: grid;
+        place-items: center;
+        color: var(--accent);
+        flex-shrink: 0;
       }
       header h1 {
         margin: 0;
-        font-size: 38px;
-        font-weight: 800;
-        color: var(--gol-green);
-        letter-spacing: -0.5px;
+        font-family: var(--mono);
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
       }
       header p {
-        margin: 4px 0 0;
-        font-size: 12px;
-        color: var(--text-muted);
+        margin: 2px 0 0;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--text-dim);
+        letter-spacing: 0.4px;
+      }
+      .tag {
+        margin-left: auto;
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--text-dim);
+        border: 1px solid var(--line-strong);
+        border-radius: 3px;
+        padding: 3px 7px;
+        letter-spacing: 0.6px;
       }
       main {
         width: 100%;
         max-width: 640px;
-        padding: 32px 24px 60px;
+        padding: 24px 24px 48px;
       }
-      .field {
-        margin-bottom: 22px;
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
       }
-      .field label {
-        display: block;
-        font-size: 13px;
-        font-weight: 700;
-        margin-bottom: 8px;
+      .section {
+        padding: 20px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+      .section:last-child {
+        border-bottom: none;
+      }
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .section-head .idx {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--text-faint);
+      }
+      .section-head label {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-dim);
       }
       .row {
         display: flex;
         gap: 10px;
         align-items: center;
       }
-      input[type="number"],
-      input[type="text"] {
-        background: var(--card-bg);
-        border: 2px solid var(--card-border);
-        border-radius: 8px;
-        color: var(--text-main);
-        padding: 9px 12px;
-        font-size: 13px;
-        font-family: inherit;
-      }
       input[type="number"] {
-        width: 90px;
+        width: 96px;
+        background: var(--bg);
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+        color: var(--text);
+        padding: 9px 10px;
+        font-size: 13px;
+        font-family: var(--mono);
+        text-align: right;
+      }
+      input[type="number"]:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-dim);
+      }
+      .unit {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--text-dim);
+        margin-left: -4px;
       }
       .hint {
-        font-size: 11px;
-        color: var(--text-muted);
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--text-faint);
+        flex: 1;
+        padding-left: 6px;
       }
       .dropzone {
         flex: 1;
-        background: var(--card-bg);
-        border: 2px dashed var(--card-border);
-        border-radius: 10px;
-        padding: 14px 16px;
+        min-width: 0;
+        background: var(--bg);
+        border: 1px dashed var(--line-strong);
+        border-radius: 4px;
+        padding: 12px 14px;
+        font-family: var(--mono);
         font-size: 12px;
-        color: var(--text-muted);
+        color: var(--text-dim);
         cursor: pointer;
         transition:
           border-color 0.15s ease,
-          color 0.15s ease;
+          background 0.15s ease;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .dropzone:hover {
-        border-color: var(--primary-blue);
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--accent);
+        background: var(--accent-dim);
       }
       .dropzone.filled {
-        color: var(--text-main);
+        color: var(--text);
         border-style: solid;
-        border-color: var(--gol-green);
-      }
-      .dropzone.dragover {
-        border-color: var(--primary-blue);
-        color: var(--text-main);
+        border-color: var(--line-strong);
       }
       button {
         font-family: inherit;
-        border: none;
-        border-radius: 8px;
         cursor: pointer;
-        font-weight: 700;
       }
       .btn-pick {
-        background: var(--primary-blue);
-        color: #fff;
-        padding: 11px 18px;
-        font-size: 13px;
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--line-strong);
+        border-radius: 4px;
+        padding: 11px 16px;
+        font-family: var(--mono);
+        font-size: 12px;
         white-space: nowrap;
+        transition: border-color 0.15s ease;
       }
       .btn-pick:hover {
-        background: var(--primary-blue-dark);
+        border-color: var(--text-dim);
       }
       .btn-convert {
         width: 100%;
-        height: 52px;
-        font-size: 16px;
-        border-radius: 10px;
-        background: var(--card-border);
-        color: var(--text-muted);
+        height: 46px;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        color: var(--text-faint);
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
         cursor: not-allowed;
-        margin-top: 6px;
       }
       .btn-convert.ready {
-        background: var(--gol-green);
-        color: var(--text-main);
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #06201c;
         cursor: pointer;
       }
       .btn-convert.ready:hover {
-        background: var(--gol-green-dark);
+        filter: brightness(1.08);
       }
       #progressWrap {
-        margin: 20px 0 6px;
+        margin-bottom: 16px;
         display: none;
       }
       #progressLabel {
-        font-size: 12px;
-        color: var(--text-muted);
-        margin-bottom: 6px;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--text-dim);
+        margin-bottom: 8px;
       }
       .bar-track {
         width: 100%;
-        height: 10px;
-        border-radius: 6px;
-        background: var(--card-border);
+        height: 3px;
+        background: var(--line);
         overflow: hidden;
       }
       .bar-fill {
         height: 100%;
         width: 0%;
-        background: var(--primary-blue);
+        background: var(--accent);
         transition: width 0.2s ease;
       }
       #result {
-        margin-top: 24px;
-        background: var(--card-bg);
-        border: 1px solid var(--card-border);
-        border-radius: 10px;
-        padding: 18px 20px;
+        margin-top: 16px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-left: 2px solid var(--accent);
+        border-radius: 6px;
+        padding: 16px 20px;
         display: none;
         font-size: 13px;
         line-height: 1.7;
+        color: var(--text-dim);
       }
       #result.error {
-        border-color: var(--danger);
+        border-left-color: var(--danger);
+      }
+      #result strong {
+        color: var(--text);
+        font-family: var(--mono);
+        font-weight: 500;
       }
       #result h3 {
-        margin: 0 0 8px;
-        font-size: 15px;
+        margin: 0 0 6px;
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
       }
       #result h3.ok {
-        color: var(--gol-green);
+        color: var(--accent);
       }
       #result h3.bad {
         color: var(--danger);
       }
       #result ul {
         margin: 6px 0 0;
-        padding-left: 18px;
-        color: var(--text-muted);
+        padding: 0;
+        list-style: none;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      #result li {
+        padding: 3px 0;
+        border-top: 1px solid var(--line);
+      }
+      #result li:first-child {
+        border-top: none;
       }
       input[type="file"] {
         display: none;
       }
       footer {
-        color: var(--text-muted);
+        color: var(--text-faint);
+        font-family: var(--mono);
         font-size: 11px;
         padding-bottom: 24px;
+        letter-spacing: 0.3px;
+      }
+      @media (max-width: 480px) {
+        .hint {
+          display: none;
+        }
       }
     </style>
   </head>
   <body>
     <header>
-      <h1>GeoSheet</h1>
-      <p>KML/KMZ &rarr; Excel Converter</p>
+      <div class="mark">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+      </div>
+      <div>
+        <h1>GeoSheet</h1>
+        <p>KML/KMZ &rarr; XLSX CONVERTER</p>
+      </div>
+      <span class="tag">v1.0</span>
     </header>
 
     <main>
-      <div class="field">
-        <label for="radius">Radius Kedekatan (meter)</label>
-        <div class="row">
-          <input type="number" id="radius" value="5" min="0" step="0.5" />
-          <span class="hint"
-            >jarak maksimum item lain (ODP/ODC/dll) dianggap "dekat" dengan
-            tiang</span
-          >
-        </div>
-      </div>
-
-      <div class="field">
-        <label>File Input (.kml / .kmz)</label>
-        <div class="row">
-          <div class="dropzone" id="dropzone">
-            Belum ada file dipilih — klik atau drag file ke sini
+      <div class="panel">
+        <div class="section">
+          <div class="section-head">
+            <span class="idx">01</span>
+            <label for="radius">Radius Kedekatan</label>
           </div>
-          <button class="btn-pick" id="pickBtn">Pilih File</button>
+          <div class="row">
+            <input type="number" id="radius" value="5" min="0" step="0.5" />
+            <span class="unit">m</span>
+            <span class="hint"
+              >Jarak maksimum item lain (ODP/ODC/dll) dianggap "dekat" dengan
+              tiang.</span
+            >
+          </div>
         </div>
-        <input type="file" id="fileInput" accept=".kml,.kmz" />
-      </div>
 
-      <div id="progressWrap">
-        <div id="progressLabel"></div>
-        <div class="bar-track">
-          <div class="bar-fill" id="barFill"></div>
+        <div class="section">
+          <div class="section-head">
+            <span class="idx">02</span>
+            <label>File Input (.kml / .kmz)</label>
+          </div>
+          <div class="row">
+            <div class="dropzone" id="dropzone">
+              Belum ada file — klik atau drag file ke sini
+            </div>
+            <button class="btn-pick" id="pickBtn">Pilih File</button>
+          </div>
+          <input type="file" id="fileInput" accept=".kml,.kmz" />
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <span class="idx">03</span>
+            <label>Proses</label>
+          </div>
+          <div id="progressWrap">
+            <div id="progressLabel"></div>
+            <div class="bar-track">
+              <div class="bar-fill" id="barFill"></div>
+            </div>
+          </div>
+          <button class="btn-convert" id="convertBtn" disabled>
+            Konversi ke Excel
+          </button>
         </div>
       </div>
-
-      <button class="btn-convert" id="convertBtn" disabled>
-        Konversi ke Excel
-      </button>
 
       <div id="result"></div>
     </main>
 
-    <footer>Developed by Riko Rahma Maulana</footer>
+    <footer>Developed by Riko Maulana</footer>
 
     <script>
       (function () {
@@ -785,7 +933,7 @@
             const { outName, sheetsData, poleRows } =
               await converter.convertToExcel(selectedFile, updateProgress);
 
-            let html = `<h3 class="ok">&#10003; Konversi berhasil!</h3>`;
+            let html = `<h3 class="ok">Konversi berhasil</h3>`;
             html += `<div>File terunduh: <strong>${outName}</strong></div>`;
             html += `<div style="margin-top:8px;">Sheet yang dihasilkan:</div><ul>`;
             html += `<li>Summary (Ringkasan Total)</li>`;
@@ -800,7 +948,7 @@
             resultBox.style.display = "block";
           } catch (err) {
             resultBox.className = "error";
-            resultBox.innerHTML = `<h3 class="bad">&#10007; Terjadi kesalahan</h3><div>${err.message}</div>`;
+            resultBox.innerHTML = `<h3 class="bad">Terjadi kesalahan</h3><div>${err.message}</div>`;
             resultBox.style.display = "block";
           } finally {
             convertBtn.disabled = false;
